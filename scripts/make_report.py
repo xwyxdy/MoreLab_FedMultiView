@@ -13,7 +13,7 @@
     python scripts/make_report.py
     python scripts/make_report.py --log results/runs.jsonl --out results/report
     python scripts/make_report.py --sweep-param lam --sweep-label λ
-    python scripts/make_report.py --sweep-param gamma --sweep-kind line
+    python scripts/make_report.py --sweep-param gamma
 
 超参敏感性（--sweep-param）
 --------------------------
@@ -25,7 +25,7 @@ lam / gamma / max_iter / iter_num 等）由 run_all.py 原样写进 extra，
 
 换图型 / 加图型（其他同学只看这一节）
 ------------------------------------
-`--sweep-kind` 选图型，内置 grouped_bar（默认）与 line。
+`--sweep-kind` 选图型，内置 grouped_bar（默认）。
 加新图型：写函数 fn(sagg, param, out_dir, metrics, label=None) -> list[Path]，
 挂 @register_sensitivity_kind("名字")，CLI 即可 --sweep-kind 名字，
 **不用改本文件里任何已有函数**。
@@ -586,44 +586,6 @@ def _sensitivity_grouped_bar(sagg, param, out_dir, metrics, label=None):
                   loc="upper center", bbox_to_anchor=(0.5, -0.16))
         fig.tight_layout(rect=(0, 0.06, 1, 1))
         f = out_dir / f"fig_sensitivity_grouped_bar_{ds}_{method}_{part}_{param}.png"
-        fig.savefig(f, dpi=200)
-        plt.close(fig)
-        made.append(f)
-    return made
-
-
-@register_sensitivity_kind("line")
-def _sensitivity_line(sagg, param, out_dir, metrics, label=None):
-    """每个指标一张：x=参数取值，一条线一个 数据集×方法×划分。"""
-    plt = _setup_matplotlib()
-    groups = _sweep_groups(sagg, param)
-    made = []
-    for m in _ordered(metrics, METRICS):
-        series = [(k, it) for k, it in groups if any(m in rec for _, rec in it)]
-        if not series:
-            continue
-        fig, ax = plt.subplots(figsize=(6.6, 3.9))
-        all_v, all_e = [], []
-        for i, ((ds, method, part), items) in enumerate(series):
-            pts = [(v, rec[m]) for v, rec in items if m in rec]
-            xs = [v for v, _ in pts]
-            ys = [t[0] for _, t in pts]
-            es = [t[1] for _, t in pts]
-            ax.errorbar(xs, ys, yerr=es if any(e > 0 for e in es) else None,
-                        marker="o", ms=4, lw=1.6, color=_method_color(i),
-                        capsize=2, elinewidth=1,
-                        label=f"{METHOD_LABEL.get(method, method)} · {ds} · {part}")
-            all_v.extend(ys)
-            all_e.extend(es)
-        ax.set_xlabel(label or param)
-        ax.set_ylabel(m)
-        _sweep_ylim(ax, all_v, all_e)
-        ax.grid(axis="both", color=C_GRID, linewidth=0.8)
-        for s in ("top", "right"):
-            ax.spines[s].set_visible(False)
-        ax.legend(fontsize=8, frameon=False, loc="best")
-        fig.tight_layout()
-        f = out_dir / f"fig_sensitivity_line_{m}_{param}.png"
         fig.savefig(f, dpi=200)
         plt.close(fig)
         made.append(f)
